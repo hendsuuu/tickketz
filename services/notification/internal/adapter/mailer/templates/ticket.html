@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id">
+<body style="margin:0;padding:24px;background:#f4f6fa;font-family:Arial,Helvetica,sans-serif;color:#14203a">
+<table role="presentation" width="100%" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px">
+<tr><td style="padding:28px">
+<img src="cid:logo@tickketz" width="116" height="27" alt="Tick Ketz" style="display:block;margin:0 0 24px">
+<p style="margin:0 0 4px;font-size:14px;color:#5a6477">Pembayaran diterima</p>
+<h1 style="margin:0 0 8px;font-size:24px">{{.Title}}</h1>
+<p style="margin:0 0 24px;font-size:15px">{{waktu .StartsAt}}<br>{{.Venue}}</p>
+{{range .Tickets}}
+<table role="presentation" width="100%" style="margin:0 0 16px;border:1px solid #e3e7ee;border-radius:8px">
+<tr>
+<td style="padding:16px;width:132px"><img src="cid:{{.CID}}" width="132" height="132" alt="Kode QR kursi {{.Seat}}"></td>
+<td style="padding:16px;font-size:15px">
+<strong style="font-size:20px">Kursi {{.Seat}}</strong><br>
+<a href="{{.URL}}" style="color:#1d4fd7">Buka e-ticket</a><br>
+<span style="font-size:12px;color:#5a6477">{{.Code}}</span>
+</td>
+</tr>
+</table>
+{{end}}
+<p style="margin:0;font-size:13px;color:#5a6477">Siapa pun yang memegang kode QR ini bisa memakai tiketnya. Jangan bagikan fotonya.</p>
+</td></tr>
+</table>
+</body>
+</html>

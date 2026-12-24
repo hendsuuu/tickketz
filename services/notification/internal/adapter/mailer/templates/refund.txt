@@ -1,0 +1,4 @@
+Dana kamu dikembalikan.
+
+Pembayaran untuk {{.EventTitle}} masuk setelah pesanan ditutup, jadi kursinya sudah dilepas.
+Seluruh dana dikembalikan lewat cara bayar yang sama. Kamu tidak perlu melakukan apa-apa.

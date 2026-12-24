@@ -1,0 +1,10 @@
+Pembayaran diterima.
+
+{{.Title}}
+{{waktu .StartsAt}}
+{{.Venue}}
+{{range .Tickets}}
+Kursi {{.Seat}}
+{{.URL}}
+{{end}}
+Siapa pun yang memegang tautan ini bisa memakai tiketnya. Jangan bagikan.
