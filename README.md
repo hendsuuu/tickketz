@@ -2,6 +2,8 @@
 
 [![ci](https://github.com/hendsuuu/tickketz/actions/workflows/ci.yml/badge.svg)](https://github.com/hendsuuu/tickketz/actions/workflows/ci.yml)
 
+![Satu tiket Tick Ketz duduk di satu kursi](docs/gambar/sampul.jpg)
+
 Situs rebutan tiket konser, dibuat dengan microservices Go dan Next.js sebagai proyek portofolio. Ribuan orang bisa
 menekan kursi yang sama pada detik yang sama, dan kursi itu tetap hanya terjual sekali, walau ada service yang mati di
 tengah jalan. Konser, tiket, dan pembayarannya tiruan.
