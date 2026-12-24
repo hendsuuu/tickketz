@@ -1,0 +1,191 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+/* Warna datang dari gambar konsernya. Antarmukanya sendiri hanya putih, abu, tinta, dan satu biru. */
+@theme static {
+  --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+
+  --color-ink: #14203a;
+  --color-soft: #5a6477;
+  --color-line: #e3e7ee;
+  --color-mist: #f4f6fa;
+  --color-gone: #d3d8e2;
+  --color-brand: #1d4fd7;
+  --color-brand-deep: #163fae;
+  --color-brand-soft: #e9effe;
+  --color-bad: #b3261e;
+  --color-good: #12715a;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-white font-sans text-ink antialiased;
+    word-spacing: 0.08em;
+  }
+  h1 {
+    @apply text-2xl font-bold text-balance sm:text-3xl;
+  }
+  h2 {
+    @apply text-lg font-bold sm:text-xl;
+  }
+  button,
+  input {
+    word-spacing: inherit;
+  }
+  button:not(:disabled):not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
+  .lucide {
+    @apply size-5 shrink-0;
+    stroke-width: 1.75;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-5 py-2 text-center font-semibold text-white transition-colors hover:bg-brand-deep disabled:cursor-not-allowed disabled:bg-gone disabled:text-ink;
+  }
+  .btn-quiet {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-5 py-2 text-center font-semibold transition-colors hover:border-ink disabled:cursor-not-allowed disabled:border-line disabled:text-soft;
+  }
+  .btn-text {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 px-4 text-sm font-semibold text-soft transition-colors hover:text-bad;
+  }
+  .link {
+    @apply font-semibold text-brand hover:underline;
+  }
+  .field {
+    @apply block min-h-11 w-full rounded-lg border border-soft/60 bg-white px-3.5 py-2 text-base font-normal transition-colors hover:border-ink focus:border-brand focus:outline-2 focus:outline-offset-0 focus:outline-brand/30;
+  }
+  .field-icon {
+    @apply pointer-events-none absolute inset-y-0 left-3.5 my-auto text-soft;
+  }
+  .card {
+    @apply rounded-xl border border-line bg-white;
+  }
+  .picture {
+    @apply aspect-9/4 overflow-hidden rounded-lg bg-mist;
+  }
+  .picture img {
+    @apply size-full object-cover transition-transform duration-300;
+  }
+  a:hover .picture img {
+    scale: 1.04;
+  }
+
+  /* Garis sobek dengan takik di kedua ujungnya. */
+  .ticket-stub {
+    @apply relative border-t-2 border-dashed border-line;
+  }
+  .ticket-stub::before,
+  .ticket-stub::after {
+    @apply absolute -top-3 size-6 rounded-full border border-line bg-white content-[""];
+  }
+  .ticket-stub::before {
+    @apply -left-3.5;
+  }
+  .ticket-stub::after {
+    @apply -right-3.5;
+  }
+
+  .seat {
+    @apply grid size-7 shrink-0 place-items-center rounded-md border border-brand/35 bg-white text-xs font-medium tabular-nums transition-colors duration-200 sm:size-8;
+  }
+  .seat[data-status="available"]:hover {
+    @apply border-brand bg-brand-soft;
+  }
+  .seat[data-status="held"] {
+    @apply border-line text-transparent;
+    background: repeating-linear-gradient(135deg, var(--color-gone) 0 2px, var(--color-mist) 2px 6px);
+  }
+  .seat[data-status="sold"] {
+    @apply border-gone bg-gone text-transparent;
+  }
+  .seat[aria-pressed="true"],
+  .seat[aria-pressed="true"]:hover {
+    @apply border-brand bg-brand text-white;
+  }
+
+  .nav-link {
+    @apply flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold transition-colors hover:text-brand aria-[current=page]:text-brand;
+  }
+  .nav-pill {
+    @apply flex min-h-10 items-center justify-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-brand lg:ml-2;
+  }
+  .slide-button {
+    @apply grid size-9 place-items-center rounded-full bg-black/50 transition-colors hover:bg-black/75;
+  }
+
+  .skeleton {
+    @apply animate-pulse rounded-lg bg-line;
+  }
+}
+
+.appear,
+.stagger > * {
+  animation: appear 350ms ease-out both;
+}
+.stagger > :nth-child(2) {
+  animation-delay: 50ms;
+}
+.stagger > :nth-child(3) {
+  animation-delay: 100ms;
+}
+.stagger > :nth-child(n + 4) {
+  animation-delay: 150ms;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+.check path {
+  stroke-dasharray: 24;
+  animation: draw 450ms 150ms ease-out both;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: appear linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  * {
+    animation: none !important;
+    print-color-adjust: exact;
+  }
+}
