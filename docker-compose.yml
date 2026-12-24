@@ -194,7 +194,7 @@ services:
 
   redis:
     <<: *hardened
-    image: redis:7-alpine
+    image: redis:8-alpine
     user: redis
     # Password lewat environment dan stdin, supaya tidak terlihat di daftar proses.
     environment: { REDISCLI_AUTH: "${REDIS_PASSWORD:?jalankan scripts/init-env dulu}" }
