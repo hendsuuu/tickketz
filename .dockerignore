@@ -1,0 +1,7 @@
+*
+!go.mod
+!go.sum
+!gen
+!pkg
+!services
+**/*_test.go

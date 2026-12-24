@@ -1,0 +1,25 @@
+groups:
+  - name: tickketz
+    rules:
+      - alert: ServiceMati
+        expr: up{job="tickketz"} == 0
+        for: 30s
+        labels: { severity: critical }
+        annotations: { summary: "Service {{ $labels.service }} tidak menjawab" }
+
+      - alert: PesanTertahan
+        expr: outbox_oldest_seconds > 30
+        for: 15s
+        labels: { severity: critical }
+        annotations: { summary: "Pesan di outbox {{ $labels.service }} tertahan {{ $value | humanizeDuration }}" }
+
+      - alert: PesanGagalDiproses
+        expr: increase(inbox_failures_total[5m]) > 0
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.service }} gagal memproses pesan {{ $labels.subject }}, periksa tabel dead_letters" }
+
+      - alert: PenahananKursiLambat
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{route="POST /v1/bookings"}[5m]))) > 0.3
+        for: 1m
+        labels: { severity: warning }
+        annotations: { summary: "p95 penahanan kursi {{ $value | humanizeDuration }}, targetnya di bawah 300 ms" }

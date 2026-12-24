@@ -1,0 +1,260 @@
+name: tickketz
+
+# Semua container berjalan tanpa hak istimewa dan tidak bisa menulis ke isinya sendiri.
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-go-env: &go-env
+  INTERNAL_TOKEN: ${INTERNAL_TOKEN:?jalankan scripts/init-env dulu}
+  NATS_URL: nats://tickketz:${NATS_PASSWORD:?jalankan scripts/init-env dulu}@nats:4222
+  REDIS_ADDR: redis:6379
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?jalankan scripts/init-env dulu}
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+  PUBLIC_URL: ${PUBLIC_URL:?jalankan scripts/init-env dulu}
+
+x-event-env: &event-env
+  <<: *go-env
+  DATABASE_URL: postgres://event_svc:${EVENT_DB_PASSWORD:?jalankan scripts/init-env dulu}@postgres:5432/event_db
+
+x-booking-env: &booking-env
+  <<: *go-env
+  DATABASE_URL: postgres://booking_svc:${BOOKING_DB_PASSWORD:?jalankan scripts/init-env dulu}@postgres:5432/booking_db
+  HOLD_FOR: ${HOLD_FOR:-5m}
+  PICK_SEATS_FOR: ${PICK_SEATS_FOR:-2m}
+  QUEUE_CAPACITY: ${QUEUE_CAPACITY:-100}
+
+x-payment-env: &payment-env
+  <<: *go-env
+  DATABASE_URL: postgres://payment_svc:${PAYMENT_DB_PASSWORD:?jalankan scripts/init-env dulu}@postgres:5432/payment_db
+  PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
+  MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
+
+x-notification-env: &notification-env
+  <<: *go-env
+  DATABASE_URL: postgres://notification_svc:${NOTIFICATION_DB_PASSWORD:?jalankan scripts/init-env dulu}@postgres:5432/notification_db
+  SMTP_ADDR: ${SMTP_ADDR:-mailpit:1025}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  MAIL_FROM: ${MAIL_FROM:-Tick Ketz <tiket@tickketz.example>}
+
+x-gateway-env: &gateway-env
+  <<: *go-env
+  DATABASE_URL: postgres://gateway_svc:${GATEWAY_DB_PASSWORD:?jalankan scripts/init-env dulu}@postgres:5432/gateway_db
+  JWT_SECRET: ${JWT_SECRET:?jalankan scripts/init-env dulu}
+  EVENT_ADDR: event:9000
+  BOOKING_ADDR: booking:9000
+  PAYMENT_ADDR: payment:9000
+  SIMULATOR_URL: ${SIMULATOR_URL-http://simulator:8090}
+  # Hanya Caddy dan web yang satu jaringan dengan gateway, keduanya di alamat privat Docker.
+  TRUSTED_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+
+x-migrate: &migrate
+  <<: *hardened
+  restart: "no"
+  command: ["migrate"]
+  networks: [internal]
+  depends_on:
+    postgres: { condition: service_healthy }
+
+x-app: &app
+  <<: *hardened
+  networks: [internal]
+  stop_grace_period: 20s
+  healthcheck: { test: ["CMD", "/app", "healthcheck"], interval: 5s, timeout: 3s, retries: 12, start_period: 5s }
+
+services:
+  # Pintu masuk. Hanya Caddy yang membuka port ke luar komputer ini.
+  caddy:
+    <<: *hardened
+    image: caddy:2-alpine
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost}
+    ports: ["${HTTP_PORT:-8088}:80", "${HTTPS_PORT:-8443}:443"]
+    volumes: ["./deploy/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data", "caddy-config:/config"]
+    networks: [public]
+    depends_on:
+      web: { condition: service_healthy }
+      gateway: { condition: service_healthy }
+
+  web:
+    <<: *hardened
+    image: tickketz-web
+    build: ./web
+    environment:
+      API_INTERNAL_URL: http://gateway:8080
+      PUBLIC_URL: ${PUBLIC_URL:?jalankan scripts/init-env dulu}
+    tmpfs: ["/tmp", "/app/.next/cache:uid=1000,gid=1000"]
+    networks: [public]
+    healthcheck: { test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/masuk"], interval: 5s, timeout: 3s, retries: 12, start_period: 5s }
+
+  gateway:
+    <<: *app
+    image: tickketz-gateway
+    build: { context: ., args: { SERVICE: gateway } }
+    environment: *gateway-env
+    networks: [public, internal]
+    depends_on:
+      gateway-setup: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      nats: { condition: service_healthy }
+
+  event:
+    <<: *app
+    image: tickketz-event
+    build: { context: ., args: { SERVICE: event } }
+    environment: *event-env
+    depends_on:
+      event-seed: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+
+  booking:
+    <<: *app
+    image: tickketz-booking
+    build: { context: ., args: { SERVICE: booking } }
+    environment: *booking-env
+    depends_on:
+      booking-migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      nats: { condition: service_healthy }
+
+  payment:
+    <<: *app
+    image: tickketz-payment
+    build: { context: ., args: { SERVICE: payment } }
+    environment: *payment-env
+    networks: [internal, outbound] # menghubungi Midtrans
+    depends_on:
+      payment-migrate: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+
+  notification:
+    <<: *app
+    image: tickketz-notification
+    build: { context: ., args: { SERVICE: notification } }
+    environment: *notification-env
+    networks: [internal, outbound] # menghubungi server email
+    depends_on:
+      notification-migrate: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+
+  simulator:
+    <<: *app
+    image: tickketz-simulator
+    build: { context: ., args: { SERVICE: simulator } }
+    environment:
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?jalankan scripts/init-env dulu}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+      GATEWAY_URL: http://gateway:8080
+      GATEWAY_INTERNAL_URL: http://gateway:8081
+
+  # Langkah sekali jalan sebelum setiap service menyala.
+  event-migrate: { <<: *migrate, image: tickketz-event, environment: *event-env }
+  event-seed:
+    <<: *migrate
+    image: tickketz-event
+    command: ["seed"]
+    environment: *event-env
+    depends_on:
+      event-migrate: { condition: service_completed_successfully }
+  booking-migrate: { <<: *migrate, image: tickketz-booking, environment: *booking-env }
+  payment-migrate: { <<: *migrate, image: tickketz-payment, environment: *payment-env }
+  notification-migrate: { <<: *migrate, image: tickketz-notification, environment: *notification-env }
+  gateway-migrate: { <<: *migrate, image: tickketz-gateway, environment: *gateway-env }
+  gateway-setup:
+    <<: *migrate
+    image: tickketz-gateway
+    command: ["create-admin"]
+    environment:
+      <<: *gateway-env
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?jalankan scripts/init-env dulu}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?jalankan scripts/init-env dulu}
+    depends_on:
+      gateway-migrate: { condition: service_completed_successfully }
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?jalankan scripts/init-env dulu}
+      EVENT_DB_PASSWORD: ${EVENT_DB_PASSWORD:?jalankan scripts/init-env dulu}
+      BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:?jalankan scripts/init-env dulu}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?jalankan scripts/init-env dulu}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?jalankan scripts/init-env dulu}
+      GATEWAY_DB_PASSWORD: ${GATEWAY_DB_PASSWORD:?jalankan scripts/init-env dulu}
+    volumes: ["./deploy/postgres:/docker-entrypoint-initdb.d:ro", "postgres:/var/lib/postgresql/data"]
+    networks: [internal]
+    # TCP, bukan soket: saat inisialisasi pertama server sementara hanya membuka soket.
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"], interval: 3s, timeout: 3s, retries: 30 }
+
+  redis:
+    <<: *hardened
+    image: redis:7-alpine
+    user: redis
+    # Password lewat environment dan stdin, supaya tidak terlihat di daftar proses.
+    environment: { REDISCLI_AUTH: "${REDIS_PASSWORD:?jalankan scripts/init-env dulu}" }
+    command: ["sh", "-c", "printf 'requirepass %s\nappendonly yes\ndir /data\n' \"$$REDISCLI_AUTH\" | exec redis-server -"]
+    volumes: ["redis:/data"]
+    networks: [internal]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, timeout: 3s, retries: 20 }
+
+  nats:
+    <<: *hardened
+    image: nats:2-alpine
+    environment: { NATS_PASSWORD: "${NATS_PASSWORD:?jalankan scripts/init-env dulu}" }
+    command: ["-c", "/etc/nats/tickketz.conf"]
+    volumes: ["./deploy/nats.conf:/etc/nats/tickketz.conf:ro", "nats:/data"]
+    networks: [internal]
+    healthcheck: { test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8222/healthz"], interval: 3s, timeout: 3s, retries: 20 }
+
+  # Alat bantu. Semuanya hanya bisa dibuka dari komputer ini sendiri.
+  mailpit:
+    <<: *hardened
+    image: axllent/mailpit:v1.35
+    environment: { MP_DATABASE: /tmp/mailpit.db, MP_MAX_MESSAGES: 5000 }
+    tmpfs: ["/tmp"]
+    ports: ["127.0.0.1:${MAILPIT_PORT:-8025}:8025"]
+    networks: [internal, tools]
+
+  jaeger:
+    <<: *hardened
+    image: jaegertracing/jaeger:2.23.0
+    tmpfs: ["/tmp"]
+    ports: ["127.0.0.1:${JAEGER_PORT:-16686}:16686"]
+    networks: [internal, tools]
+
+  prometheus:
+    <<: *hardened
+    image: prom/prometheus:v3.17.0
+    volumes: ["./deploy/prometheus:/etc/prometheus:ro", "prometheus:/prometheus"]
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
+    networks: [internal, tools]
+
+  grafana:
+    <<: *hardened
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?jalankan scripts/init-env dulu}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/tickketz.json
+    tmpfs: ["/tmp"]
+    volumes: ["./deploy/grafana/provisioning:/etc/grafana/provisioning:ro", "./deploy/grafana/dashboards:/etc/grafana/dashboards:ro", "grafana:/var/lib/grafana"]
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3001}:3000"]
+    networks: [tools]
+
+networks:
+  public: {}
+  internal: { internal: true } # tidak ada jalan ke internet dari sini
+  outbound: {}
+  tools: {}
+
+volumes: { caddy: {}, caddy-config: {}, postgres: {}, redis: {}, nats: {}, prometheus: {}, grafana: {} }

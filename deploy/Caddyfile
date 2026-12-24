@@ -1,0 +1,36 @@
+{
+	admin off
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 15s
+			idle 2m
+		}
+	}
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header -Server
+	header -Via
+	@https protocol https
+	header @https Strict-Transport-Security "max-age=31536000"
+
+	# X-Forwarded-For dari pengunjung dibuang oleh Caddy dan diganti alamat aslinya.
+	handle_path /api/* {
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy gateway:8080
+	}
+	handle /ws {
+		reverse_proxy gateway:8080
+	}
+	handle {
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy web:3000
+	}
+}
