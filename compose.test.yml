@@ -4,7 +4,7 @@ name: tickketz-test
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     environment: { POSTGRES_PASSWORD: test }
     command: ["postgres", "-c", "max_connections=300", "-c", "fsync=off"]
     tmpfs: ["/var/lib/postgresql/data"]
