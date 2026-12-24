@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package payment.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "tickketz/gen/payment/v1;paymentv1";
+
+// PaymentService memiliki tagihan, catatan webhook, dan refund.
+service PaymentService {
+  rpc GetPayment(GetPaymentRequest) returns (GetPaymentResponse);
+  rpc CompleteMockPayment(CompleteMockPaymentRequest) returns (CompleteMockPaymentResponse);
+  rpc HandleNotification(HandleNotificationRequest) returns (HandleNotificationResponse);
+}
+
+enum PaymentStatus {
+  PAYMENT_STATUS_UNSPECIFIED = 0;
+  PAYMENT_STATUS_PENDING = 1;
+  PAYMENT_STATUS_SUCCEEDED = 2;
+  PAYMENT_STATUS_FAILED = 3;
+  PAYMENT_STATUS_VOIDED = 4;
+  PAYMENT_STATUS_REFUND_PENDING = 5;
+  PAYMENT_STATUS_REFUNDED = 6;
+}
+
+message Payment {
+  string id = 1;
+  string booking_id = 2;
+  int64 amount_idr = 3;
+  PaymentStatus status = 4;
+  string redirect_url = 5;
+  google.protobuf.Timestamp expires_at = 6;
+}
+
+message GetPaymentRequest {
+  string booking_id = 1;
+  string user_id = 2;
+}
+message GetPaymentResponse {
+  Payment payment = 1;
+}
+
+message CompleteMockPaymentRequest {
+  string booking_id = 1;
+  string user_id = 2;
+  bool success = 3;
+}
+message CompleteMockPaymentResponse {}
+
+message HandleNotificationRequest {
+  bytes body = 1;
+}
+message HandleNotificationResponse {}

@@ -1,0 +1,152 @@
+syntax = "proto3";
+
+package booking.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "tickketz/gen/booking/v1;bookingv1";
+
+// BookingService adalah satu-satunya pemilik status kursi.
+service BookingService {
+  rpc JoinQueue(JoinQueueRequest) returns (JoinQueueResponse);
+  rpc LeaveQueue(LeaveQueueRequest) returns (LeaveQueueResponse);
+  rpc ListSeatStates(ListSeatStatesRequest) returns (ListSeatStatesResponse);
+  rpc CreateBooking(CreateBookingRequest) returns (CreateBookingResponse);
+  rpc GetBooking(GetBookingRequest) returns (GetBookingResponse);
+  rpc ListBookings(ListBookingsRequest) returns (ListBookingsResponse);
+  rpc CancelBooking(CancelBookingRequest) returns (CancelBookingResponse);
+  rpc ListTickets(ListTicketsRequest) returns (ListTicketsResponse);
+  rpc GetTicket(GetTicketRequest) returns (GetTicketResponse);
+  rpc GetSalesStats(GetSalesStatsRequest) returns (GetSalesStatsResponse);
+}
+
+enum BookingStatus {
+  BOOKING_STATUS_UNSPECIFIED = 0;
+  BOOKING_STATUS_PENDING_PAYMENT = 1;
+  BOOKING_STATUS_PAID = 2;
+  BOOKING_STATUS_EXPIRED = 3;
+  BOOKING_STATUS_CANCELLED = 4;
+}
+
+enum SeatStatus {
+  SEAT_STATUS_UNSPECIFIED = 0;
+  SEAT_STATUS_AVAILABLE = 1;
+  SEAT_STATUS_HELD = 2;
+  SEAT_STATUS_SOLD = 3;
+}
+
+message BookedSeat {
+  string seat_id = 1;
+  string label = 2;
+  int64 price_idr = 3;
+}
+
+message Booking {
+  string id = 1;
+  string user_id = 2;
+  string event_id = 3;
+  BookingStatus status = 4;
+  int64 total_idr = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  repeated BookedSeat seats = 7;
+  string event_title = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message JoinQueueRequest {
+  string event_id = 1;
+  string user_id = 2;
+}
+message JoinQueueResponse {
+  bool admitted = 1;
+  int64 position = 2;
+  // admitted_until terisi hanya saat admitted bernilai true.
+  google.protobuf.Timestamp admitted_until = 3;
+  int32 seats_available = 4;
+}
+
+message LeaveQueueRequest {
+  string event_id = 1;
+  string user_id = 2;
+}
+message LeaveQueueResponse {}
+
+message SeatState {
+  string seat_id = 1;
+  SeatStatus status = 2;
+  int64 version = 3;
+}
+message ListSeatStatesRequest {
+  string event_id = 1;
+}
+message ListSeatStatesResponse {
+  repeated SeatState seats = 1;
+}
+
+message CreateBookingRequest {
+  string user_id = 1;
+  string contact_email = 2;
+  string event_id = 3;
+  repeated string seat_ids = 4;
+  string idempotency_key = 5;
+}
+message CreateBookingResponse {
+  Booking booking = 1;
+}
+
+message GetBookingRequest {
+  string booking_id = 1;
+  string user_id = 2;
+}
+message GetBookingResponse {
+  Booking booking = 1;
+}
+
+message ListBookingsRequest {
+  string user_id = 1;
+}
+message ListBookingsResponse {
+  repeated Booking bookings = 1;
+}
+
+message CancelBookingRequest {
+  string booking_id = 1;
+  string user_id = 2;
+}
+message CancelBookingResponse {}
+
+message Ticket {
+  string code = 1;
+  string event_id = 2;
+  string event_title = 3;
+  string venue = 4;
+  google.protobuf.Timestamp starts_at = 5;
+  string seat_label = 6;
+}
+message ListTicketsRequest {
+  string booking_id = 1;
+  string user_id = 2;
+}
+message ListTicketsResponse {
+  repeated Ticket tickets = 1;
+}
+message GetTicketRequest {
+  string code = 1;
+}
+message GetTicketResponse {
+  Ticket ticket = 1;
+}
+
+message GetSalesStatsRequest {
+  string event_id = 1;
+}
+message GetSalesStatsResponse {
+  int32 available = 1;
+  int32 held = 2;
+  int32 sold = 3;
+  // double_booked harus selalu 0.
+  int32 double_booked = 4;
+  int64 revenue_idr = 5;
+  int64 queue_waiting = 6;
+  int64 queue_active = 7;
+}

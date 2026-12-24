@@ -1,0 +1,97 @@
+syntax = "proto3";
+
+package event.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "tickketz/gen/event/v1;eventv1";
+
+// EventService memiliki data konser, seksi, dan denah kursi.
+service EventService {
+  rpc CreateEvent(CreateEventRequest) returns (CreateEventResponse);
+  rpc PublishEvent(PublishEventRequest) returns (PublishEventResponse);
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse);
+  rpc GetEvent(GetEventRequest) returns (GetEventResponse);
+  rpc ListSeats(ListSeatsRequest) returns (ListSeatsResponse);
+}
+
+enum EventStatus {
+  EVENT_STATUS_UNSPECIFIED = 0;
+  EVENT_STATUS_DRAFT = 1;
+  EVENT_STATUS_PUBLISHED = 2;
+}
+
+message Section {
+  string id = 1;
+  string name = 2;
+  int64 price_idr = 3;
+  int32 seat_count = 4;
+}
+
+message Event {
+  string id = 1;
+  string title = 2;
+  string venue = 3;
+  google.protobuf.Timestamp starts_at = 4;
+  google.protobuf.Timestamp sale_opens_at = 5;
+  EventStatus status = 6;
+  int32 max_seats_per_user = 7;
+  repeated Section sections = 8;
+  bool simulation = 9;
+}
+
+message SectionInput {
+  string name = 1;
+  int64 price_idr = 2;
+  int32 rows = 3;
+  int32 seats_per_row = 4;
+}
+
+message CreateEventRequest {
+  string title = 1;
+  string venue = 2;
+  google.protobuf.Timestamp starts_at = 3;
+  google.protobuf.Timestamp sale_opens_at = 4;
+  int32 max_seats_per_user = 5;
+  repeated SectionInput sections = 6;
+  bool simulation = 7;
+}
+message CreateEventResponse {
+  Event event = 1;
+}
+
+message PublishEventRequest {
+  string event_id = 1;
+}
+message PublishEventResponse {}
+
+message ListEventsRequest {
+  // include_drafts hanya diisi gateway untuk admin.
+  bool include_drafts = 1;
+}
+message ListEventsResponse {
+  repeated Event events = 1;
+}
+
+message GetEventRequest {
+  string event_id = 1;
+  bool include_drafts = 2;
+}
+message GetEventResponse {
+  Event event = 1;
+}
+
+message Seat {
+  string id = 1;
+  string section_id = 2;
+  string label = 3;
+  int32 row = 4;
+  int32 col = 5;
+  int64 price_idr = 6;
+}
+message ListSeatsRequest {
+  string event_id = 1;
+}
+message ListSeatsResponse {
+  repeated Seat seats = 1;
+}
